@@ -1,0 +1,829 @@
+<!doctype html>
+<html lang="en">
+ <head><script>window["__codeletBootstrap__"]=JSON.parse('{"A":"A","B":"20260721-05-536556a"}');</script><script src="/_sdk/e358eac22bd01364.telemetry_sdk.js" integrity="sha512-KPxp3rw4K8Nu9ceWJc3gyM7srgaZxiFWOVbyu260EYzzAqdz10mfo5xyXrCx+wEKtGo77JbtmwXvFLbwrGzwvw=="></script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>Pixel Quest Academy</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&amp;display=swap" rel="stylesheet">
+  <script src="/_sdk/935a53bc2e11fb8d.data_sdk.js" integrity="sha512-qr2oyPnEys1WebcOABaRh6hG77r5PWpqeWW6JTKbRJqly/INsfBi31CVNlTmHqjgeLpkVmmHZJUdxSx/32tOFQ=="></script>
+  <script src="/_sdk/25045d9a217df38c.editing_sdk.js" integrity="sha512-P8YtOp9+8xclRi4/Fv8cdNbmryoIvT0A/M6Eaz/llWBrptNsVI19w8SO7I6hRSR55YnKh3INPLkF54kPEXuB5A=="></script>
+  <style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Space Mono',monospace;overflow:hidden;touch-action:none;background:#1a1a2e}
+#game-canvas{display:block;image-rendering:pixelated;image-rendering:crisp-edges;width:100%;height:calc(100 * min(var(--vh,1vh),1vh))}
+.touch-btn{width:56px;height:56px;border:2px solid rgba(255,255,255,0.4);border-radius:8px;background:rgba(0,0,0,0.5);color:#fff;font-size:20px;display:flex;align-items:center;justify-content:center;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+.touch-btn:active{background:rgba(255,255,255,0.3)}
+#touch-controls{position:fixed;bottom:16px;right:16px;z-index:100;display:grid;grid-template-columns:56px 56px 56px;grid-template-rows:56px 56px;gap:4px}
+#quiz-overlay{position:fixed;inset:0;z-index:200;background:rgba(0,0,0,0.85);display:none;align-items:center;justify-content:center;flex-direction:column}
+#quiz-overlay.active{display:flex}
+#shop-overlay{position:fixed;inset:0;z-index:200;background:rgba(0,0,0,0.9);display:none;align-items:center;justify-content:center;flex-direction:column}
+#shop-overlay.active{display:flex}
+#hud{position:fixed;top:8px;left:8px;z-index:50;color:#fff;font-size:12px;display:flex;gap:16px;align-items:center}
+.quiz-zone{min-height:40px;border:2px dashed rgba(255,255,255,0.4);border-radius:6px;padding:4px 8px;margin:4px 0;display:flex;flex-wrap:wrap;gap:4px;align-items:center;transition:background 0.2s}
+.quiz-zone.over{background:rgba(100,200,100,0.3)}
+.quiz-term{padding:4px 10px;background:#4a90d9;color:#fff;border-radius:4px;cursor:grab;font-size:12px;user-select:none;-webkit-user-select:none;touch-action:none}
+.quiz-term.placed{opacity:0.6}
+.reward-card{background:#2a2a4a;border:2px solid #6a6aff;border-radius:8px;padding:12px;margin:6px;text-align:center;color:#fff;font-size:11px;min-width:100px}
+#start-screen{position:fixed;inset:0;z-index:300;background:#1a1a2e;display:flex;align-items:center;justify-content:center;flex-direction:column;color:#fff}
+</style>
+  <script src="https://cdn.jsdelivr.net/npm/lucide@0.263.0/dist/umd/lucide.min.js" type="text/javascript"></script>
+  <script src="/_sdk/7831c9b82769a23f.resizing_sdk.js" type="text/javascript" integrity="sha512-8T/qhF3yB5dtqHof6yvY2492zFsme1nYV1+FuXfYvPz63uo2L30fnKiOabmH0Sl3qhplMLgxjytDR8IvycRwKQ=="></script>
+ </head>
+ <body data-template-id="__page-root">
+  <div id="start-screen">
+   <h1 data-template-id="game-title" class="canva-text text-3xl font-bold mb-4" style="color:#6af;text-shadow:0 0 10px #6af"></h1>
+   <p data-template-id="game-subtitle" class="canva-text text-sm mb-6 opacity-70"></p><button id="start-btn" data-template-id="start-button" class="canva-button px-6 py-3 rounded font-bold text-lg" style="background:#4a4;color:#fff">Start</button>
+  </div>
+  <canvas id="game-canvas"></canvas>
+  <div id="hud"><span id="hud-health">♥♥♥</span> <span id="hud-coins">🪙 0</span> <span id="hud-level">Lv 1</span>
+  </div>
+  <div id="touch-controls">
+   <div></div><button class="touch-btn" id="btn-up">▲</button>
+   <div></div><button class="touch-btn" id="btn-left">◀</button> <button class="touch-btn" id="btn-down">▼</button> <button class="touch-btn" id="btn-right">▶</button>
+  </div>
+  <div id="quiz-overlay">
+   <div style="max-width:500px;width:90%;max-height:80vh;overflow-y:auto;padding:20px">
+    <h2 data-template-id="quiz-title" class="canva-text text-xl font-bold text-white mb-4 text-center"></h2>
+    <div id="quiz-content"></div>
+    <p id="quiz-feedback" class="text-center mt-3 text-sm" style="color:#f88;display:none">Not quite right — try again!</p><button id="quiz-submit" class="mt-4 px-4 py-2 rounded font-bold w-full" style="background:#4a4;color:#fff">Check Answers</button>
+   </div>
+  </div>
+  <div id="shop-overlay">
+   <div style="max-width:400px;width:90%;padding:20px">
+    <h2 data-template-id="shop-title" class="canva-text text-xl font-bold text-white mb-2 text-center"></h2>
+    <p id="shop-coins" class="text-center text-yellow-300 mb-4 text-sm">🪙 0</p>
+    <div id="shop-items" class="space-y-2"></div><button id="shop-continue" class="mt-4 px-4 py-2 rounded font-bold w-full" style="background:#66f;color:#fff">Continue to Next Level</button>
+   </div>
+  </div>
+  <script>
+// === GAME ENGINE ===
+const canvas = document.getElementById('game-canvas');
+const ctx = canvas.getContext('2d');
+
+let W, H, SCALE;
+const TILE = 16;
+const GRAVITY = 0.5;
+const BASE_JUMP = -9;
+
+// Game state
+let gameState = 'start'; // start, playing, quiz, shop, boss
+let player, level, camera, coins, health, maxHealth, currentLevel;
+let enemies, platforms, spikes, collectibles, checkpoints, particles;
+let hasDoubleJump, hasTripleJump, hasWallJump, jumpBonus, coinMultiplier, coinMagnet;
+let noEnemyTimer, tripleJumpActive, magnetTimer;
+let quizRewards = [];
+let savedData = null;
+let bossHP = 0, bossActive = false;
+
+// Persistent state
+let persistCoins = 0, persistLevel = 1, persistMaxHealth = 3;
+let persistWallJump = false, persistTripleJump = false, persistJumpBonus = 0, persistTotalCoins = 0;
+
+// Input
+const keys = {};
+let touchKeys = {};
+
+function resize() {
+  W = window.innerWidth;
+  H = window.innerHeight;
+  canvas.width = W;
+  canvas.height = H;
+  SCALE = Math.max(1, Math.floor(Math.min(W, H) / 240));
+}
+resize();
+window.addEventListener('resize', resize);
+
+// Data SDK
+const dataHandler = {
+  onDataChanged(data) {
+    if (data.length > 0) {
+      const d = data[0];
+      savedData = d;
+      persistCoins = d.coins || 0;
+      persistLevel = d.level || 1;
+      persistMaxHealth = d.health_max || 3;
+      persistWallJump = !!d.unlocked_wall_jump;
+      persistTripleJump = !!d.unlocked_triple_jump;
+      persistJumpBonus = d.jump_bonus_percent || 0;
+      persistTotalCoins = d.total_coins_earned || 0;
+    }
+  }
+};
+
+async function initSDK() {
+  const r = await window.dataSdk.init(dataHandler);
+  if (!r.isOk) console.error('SDK init failed');
+}
+initSDK();
+
+async function saveProgress() {
+  const record = {
+    coins: persistCoins,
+    health_max: persistMaxHealth,
+    level: persistLevel,
+    unlocked_wall_jump: persistWallJump,
+    unlocked_triple_jump: persistTripleJump,
+    jump_bonus_percent: persistJumpBonus,
+    total_coins_earned: persistTotalCoins
+  };
+  if (savedData) {
+    await window.dataSdk.update({...savedData, ...record});
+  } else {
+    await window.dataSdk.create(record);
+  }
+}
+
+// === LEVEL GENERATION ===
+function generateLevel(lvl) {
+  const width = 60 + lvl * 5;
+  const height = 20;
+  const tiles = [];
+  for (let y = 0; y < height; y++) {
+    tiles[y] = [];
+    for (let x = 0; x < width; x++) {
+      tiles[y][x] = 0;
+    }
+  }
+  // Floor
+  for (let x = 0; x < width; x++) {
+    tiles[height-1][x] = 1;
+    tiles[height-2][x] = 1;
+    // Gaps
+    if (x > 5 && x < width-5 && Math.random() < 0.08) {
+      tiles[height-1][x] = 0;
+      tiles[height-2][x] = 0;
+    }
+  }
+  // Platforms
+  const plats = [];
+  for (let i = 0; i < 8 + lvl * 2; i++) {
+    const px = 5 + Math.floor(Math.random() * (width - 10));
+    const py = 5 + Math.floor(Math.random() * (height - 8));
+    const pw = 3 + Math.floor(Math.random() * 4);
+    for (let x = px; x < px + pw && x < width; x++) {
+      tiles[py][x] = 1;
+    }
+  }
+  // Moving platforms
+  const movingPlats = [];
+  for (let i = 0; i < 2 + lvl; i++) {
+    movingPlats.push({
+      x: (10 + Math.random() * (width - 20)) * TILE,
+      y: (4 + Math.random() * (height - 8)) * TILE,
+      w: (3 + Math.floor(Math.random() * 2)) * TILE,
+      h: TILE,
+      speed: 0.5 + Math.random(),
+      range: 40 + Math.random() * 60,
+      dir: Math.random() < 0.5 ? 1 : -1,
+      vertical: Math.random() < 0.3,
+      startX: 0, startY: 0
+    });
+    movingPlats[movingPlats.length-1].startX = movingPlats[movingPlats.length-1].x;
+    movingPlats[movingPlats.length-1].startY = movingPlats[movingPlats.length-1].y;
+  }
+  // Spikes
+  const spikeList = [];
+  for (let x = 8; x < width - 5; x++) {
+    if (tiles[height-3] && tiles[height-1][x] === 1 && Math.random() < 0.06) {
+      spikeList.push({x: x * TILE, y: (height-3) * TILE, w: TILE, h: TILE});
+    }
+  }
+  // Enemies
+  const enemyList = [];
+  for (let i = 0; i < 3 + lvl; i++) {
+    const ex = (10 + Math.floor(Math.random() * (width - 15))) * TILE;
+    enemyList.push({x: ex, y: (height-3) * TILE, w: TILE, h: TILE, vx: (Math.random() < 0.5 ? 1 : -1) * (0.5 + Math.random()), alive: true, range: 60});
+    enemyList[enemyList.length-1].startX = ex;
+  }
+  // Coins
+  const coinList = [];
+  for (let i = 0; i < 15 + lvl * 3; i++) {
+    coinList.push({
+      x: (3 + Math.floor(Math.random() * (width - 6))) * TILE,
+      y: (2 + Math.floor(Math.random() * (height - 5))) * TILE,
+      collected: false
+    });
+  }
+  // Checkpoint at middle
+  const checkpoint = {x: Math.floor(width / 2) * TILE, y: (height-3) * TILE, triggered: false};
+  // End flag
+  const endFlag = {x: (width - 3) * TILE, y: (height-3) * TILE};
+
+  return {tiles, width, height, movingPlats, spikeList, enemyList, coinList, checkpoint, endFlag};
+}
+
+function initGame(lvl) {
+  currentLevel = lvl;
+  level = generateLevel(lvl);
+  coins = 0;
+  health = persistMaxHealth;
+  maxHealth = persistMaxHealth;
+  hasDoubleJump = true;
+  hasTripleJump = persistTripleJump;
+  tripleJumpActive = false;
+  hasWallJump = persistWallJump;
+  jumpBonus = persistJumpBonus;
+  coinMultiplier = 1;
+  coinMagnet = false;
+  magnetTimer = 0;
+  noEnemyTimer = 0;
+  bossActive = (lvl % 5 === 0 && lvl > 0);
+  bossHP = bossActive ? 5 + lvl : 0;
+  particles = [];
+  player = {
+    x: 3 * TILE, y: (level.height - 4) * TILE,
+    vx: 0, vy: 0,
+    w: 12, h: 14,
+    onGround: false, jumps: 0, maxJumps: 2,
+    facingRight: true, invincible: 0,
+    wallSliding: false, frame: 0, frameTimer: 0
+  };
+  if (hasTripleJump || tripleJumpActive) player.maxJumps = 3;
+  camera = {x: 0, y: 0};
+  updateHUD();
+}
+
+function updateHUD() {
+  let h = '';
+  for (let i = 0; i < maxHealth; i++) h += i < health ? '♥' : '♡';
+  document.getElementById('hud-health').textContent = h;
+  document.getElementById('hud-coins').textContent = '🪙 ' + coins;
+  document.getElementById('hud-level').textContent = 'Lv ' + currentLevel;
+}
+
+// === PHYSICS & COLLISION ===
+function getTile(tx, ty) {
+  if (ty < 0 || ty >= level.height || tx < 0 || tx >= level.width) return 0;
+  return level.tiles[ty][tx];
+}
+
+function rectCollide(a, b) {
+  return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+}
+
+function updatePlayer(dt) {
+  const speed = 2.5;
+  const isLeft = keys['ArrowLeft'] || keys['KeyA'] || touchKeys.left;
+  const isRight = keys['ArrowRight'] || keys['KeyD'] || touchKeys.right;
+  const isJump = keys['ArrowUp'] || keys['KeyW'] || keys['Space'] || touchKeys.up;
+
+  if (isLeft) { player.vx = -speed; player.facingRight = false; }
+  else if (isRight) { player.vx = speed; player.facingRight = true; }
+  else player.vx *= 0.7;
+
+  // Wall jump detection
+  player.wallSliding = false;
+  if (hasWallJump && !player.onGround) {
+    const checkDir = player.facingRight ? 1 : -1;
+    const wx = Math.floor((player.x + player.w/2 + checkDir * (player.w/2 + 2)) / TILE);
+    const wy = Math.floor((player.y + player.h/2) / TILE);
+    if (getTile(wx, wy)) {
+      player.wallSliding = true;
+      player.vy = Math.min(player.vy, 1.5);
+    }
+  }
+
+  if (isJump && !player.jumpHeld) {
+    if (player.onGround || player.jumps < player.maxJumps || player.wallSliding) {
+      const jmp = BASE_JUMP * (1 + jumpBonus / 100);
+      player.vy = jmp;
+      player.jumps++;
+      player.onGround = false;
+      if (player.wallSliding) {
+        player.vx = player.facingRight ? -4 : 4;
+      }
+    }
+    player.jumpHeld = true;
+  }
+  if (!isJump) player.jumpHeld = false;
+
+  player.vy += GRAVITY;
+  if (player.vy > 10) player.vy = 10;
+
+  // Move X
+  player.x += player.vx;
+  resolveCollisionX();
+
+  // Move Y
+  player.y += player.vy;
+  player.onGround = false;
+  resolveCollisionY();
+
+  // Moving platform check
+  for (const mp of level.movingPlats) {
+    if (player.vy >= 0 && player.x + player.w > mp.x && player.x < mp.x + mp.w &&
+        player.y + player.h >= mp.y && player.y + player.h <= mp.y + mp.h + 4) {
+      player.y = mp.y - player.h;
+      player.vy = 0;
+      player.onGround = true;
+      player.jumps = 0;
+      if (!mp.vertical) player.x += mp.speed * mp.dir;
+    }
+  }
+
+  if (player.onGround) player.jumps = 0;
+
+  // Camera
+  camera.x = player.x - W / SCALE / 2;
+  camera.y = player.y - H / SCALE / 2;
+  camera.x = Math.max(0, Math.min(camera.x, level.width * TILE - W / SCALE));
+  camera.y = Math.max(0, Math.min(camera.y, level.height * TILE - H / SCALE));
+
+  // Invincibility
+  if (player.invincible > 0) player.invincible--;
+
+  // Fall death
+  if (player.y > level.height * TILE + 50) {
+    takeDamage(1);
+    player.x = 3 * TILE;
+    player.y = (level.height - 4) * TILE;
+    player.vy = 0;
+  }
+
+  // Animation
+  player.frameTimer++;
+  if (player.frameTimer > 8) { player.frame = (player.frame + 1) % 4; player.frameTimer = 0; }
+}
+
+function resolveCollisionX() {
+  const left = Math.floor(player.x / TILE);
+  const right = Math.floor((player.x + player.w) / TILE);
+  const top = Math.floor(player.y / TILE);
+  const bottom = Math.floor((player.y + player.h - 1) / TILE);
+  for (let ty = top; ty <= bottom; ty++) {
+    for (let tx = left; tx <= right; tx++) {
+      if (getTile(tx, ty)) {
+        if (player.vx > 0) player.x = tx * TILE - player.w;
+        else if (player.vx < 0) player.x = (tx + 1) * TILE;
+        player.vx = 0;
+      }
+    }
+  }
+}
+
+function resolveCollisionY() {
+  const left = Math.floor(player.x / TILE);
+  const right = Math.floor((player.x + player.w - 1) / TILE);
+  const top = Math.floor(player.y / TILE);
+  const bottom = Math.floor((player.y + player.h) / TILE);
+  for (let ty = top; ty <= bottom; ty++) {
+    for (let tx = left; tx <= right; tx++) {
+      if (getTile(tx, ty)) {
+        if (player.vy > 0) {
+          player.y = ty * TILE - player.h;
+          player.vy = 0;
+          player.onGround = true;
+        } else if (player.vy < 0) {
+          player.y = (ty + 1) * TILE;
+          player.vy = 0;
+        }
+      }
+    }
+  }
+}
+
+function takeDamage(amt) {
+  if (player.invincible > 0) return;
+  health -= amt;
+  player.invincible = 60;
+  updateHUD();
+  if (health <= 0) {
+    // Reset level
+    initGame(currentLevel);
+  }
+}
+
+// === GAME LOOP ===
+function update() {
+  if (gameState !== 'playing') return;
+
+  updatePlayer();
+
+  // Moving platforms
+  for (const mp of level.movingPlats) {
+    if (mp.vertical) {
+      mp.y += mp.speed * mp.dir;
+      if (Math.abs(mp.y - mp.startY) > mp.range) mp.dir *= -1;
+    } else {
+      mp.x += mp.speed * mp.dir;
+      if (Math.abs(mp.x - mp.startX) > mp.range) mp.dir *= -1;
+    }
+  }
+
+  // Enemies
+  if (noEnemyTimer > 0) noEnemyTimer--;
+  for (const e of level.enemyList) {
+    if (!e.alive) continue;
+    e.x += e.vx;
+    if (Math.abs(e.x - e.startX) > e.range) e.vx *= -1;
+
+    if (rectCollide(player, e)) {
+      if (player.vy > 0 && player.y + player.h < e.y + e.h / 2 + 4) {
+        e.alive = false;
+        player.vy = BASE_JUMP * 0.6;
+        particles.push({x: e.x, y: e.y, life: 20, type: 'poof'});
+      } else {
+        takeDamage(1);
+      }
+    }
+  }
+
+  // Boss
+  if (bossActive && bossHP > 0) {
+    // Simple boss at end of level
+    const boss = {x: level.endFlag.x - 40, y: level.endFlag.y - TILE, w: TILE*2, h: TILE*2};
+    if (rectCollide(player, boss)) {
+      if (player.vy > 0 && player.y + player.h < boss.y + boss.h/2) {
+        bossHP--;
+        player.vy = BASE_JUMP * 0.7;
+        particles.push({x: boss.x, y: boss.y, life: 20, type: 'poof'});
+      } else {
+        takeDamage(1);
+      }
+    }
+  }
+
+  // Spikes
+  for (const s of level.spikeList) {
+    if (rectCollide(player, s)) takeDamage(1);
+  }
+
+  // Coins
+  for (const c of level.coinList) {
+    if (c.collected) continue;
+    const dist = Math.hypot(player.x - c.x, player.y - c.y);
+    if (coinMagnet && dist < 60) {
+      c.x += (player.x - c.x) * 0.1;
+      c.y += (player.y - c.y) * 0.1;
+    }
+    if (dist < 14) {
+      c.collected = true;
+      coins += coinMultiplier;
+      updateHUD();
+    }
+  }
+
+  // Magnet timer
+  if (coinMagnet) {
+    magnetTimer--;
+    if (magnetTimer <= 0) coinMagnet = false;
+  }
+
+  // Checkpoint
+  if (!level.checkpoint.triggered && Math.abs(player.x - level.checkpoint.x) < TILE && Math.abs(player.y - level.checkpoint.y) < TILE * 2) {
+    level.checkpoint.triggered = true;
+    showQuiz();
+  }
+
+  // End flag
+  if (Math.abs(player.x - level.endFlag.x) < TILE && Math.abs(player.y - level.endFlag.y) < TILE * 2) {
+    if (bossActive && bossHP > 0) return;
+    levelComplete();
+  }
+
+  // Particles
+  particles = particles.filter(p => { p.life--; return p.life > 0; });
+}
+
+function render() {
+  ctx.fillStyle = '#0f0f23';
+  ctx.fillRect(0, 0, W, H);
+
+  if (gameState === 'start') { requestAnimationFrame(gameLoop); return; }
+  if (gameState !== 'playing' && gameState !== 'quiz') { requestAnimationFrame(gameLoop); return; }
+
+  ctx.save();
+  ctx.scale(SCALE, SCALE);
+  ctx.translate(-camera.x, -camera.y);
+
+  // Tiles
+  const startTX = Math.max(0, Math.floor(camera.x / TILE));
+  const endTX = Math.min(level.width, Math.ceil((camera.x + W/SCALE) / TILE));
+  const startTY = Math.max(0, Math.floor(camera.y / TILE));
+  const endTY = Math.min(level.height, Math.ceil((camera.y + H/SCALE) / TILE));
+
+  for (let ty = startTY; ty < endTY; ty++) {
+    for (let tx = startTX; tx < endTX; tx++) {
+      if (level.tiles[ty][tx]) {
+        const isTop = ty === 0 || !level.tiles[ty-1][tx];
+        ctx.fillStyle = isTop ? '#4a8' : '#365';
+        ctx.fillRect(tx * TILE, ty * TILE, TILE, TILE);
+        if (isTop) {
+          ctx.fillStyle = '#5c6';
+          ctx.fillRect(tx * TILE, ty * TILE, TILE, 3);
+        }
+      }
+    }
+  }
+
+  // Moving platforms
+  for (const mp of level.movingPlats) {
+    ctx.fillStyle = '#88c';
+    ctx.fillRect(mp.x, mp.y, mp.w, mp.h);
+    ctx.fillStyle = '#aaf';
+    ctx.fillRect(mp.x, mp.y, mp.w, 3);
+  }
+
+  // Spikes
+  for (const s of level.spikeList) {
+    ctx.fillStyle = '#f44';
+    ctx.beginPath();
+    ctx.moveTo(s.x, s.y + s.h);
+    ctx.lineTo(s.x + s.w/2, s.y);
+    ctx.lineTo(s.x + s.w, s.y + s.h);
+    ctx.fill();
+  }
+
+  // Coins
+  ctx.fillStyle = '#fd0';
+  for (const c of level.coinList) {
+    if (c.collected) continue;
+    ctx.beginPath();
+    ctx.arc(c.x + 6, c.y + 6, 5, 0, Math.PI*2);
+    ctx.fill();
+  }
+
+  // Enemies
+  for (const e of level.enemyList) {
+    if (!e.alive) continue;
+    ctx.fillStyle = '#e44';
+    ctx.fillRect(e.x, e.y, e.w, e.h);
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(e.x + 3, e.y + 3, 3, 3);
+    ctx.fillRect(e.x + 10, e.y + 3, 3, 3);
+  }
+
+  // Boss
+  if (bossActive && bossHP > 0) {
+    const bx = level.endFlag.x - 40, by = level.endFlag.y - TILE;
+    ctx.fillStyle = '#a22';
+    ctx.fillRect(bx, by, TILE*2, TILE*2);
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(bx+5, by+5, 5, 5);
+    ctx.fillRect(bx+20, by+5, 5, 5);
+    ctx.fillStyle = '#ff0';
+    ctx.fillRect(bx+2, by-6, TILE*2 * (bossHP / (5+currentLevel)), 4);
+  }
+
+  // Checkpoint
+  ctx.fillStyle = level.checkpoint.triggered ? '#888' : '#ff0';
+  ctx.fillRect(level.checkpoint.x, level.checkpoint.y - 12, 3, 20);
+  ctx.fillRect(level.checkpoint.x + 3, level.checkpoint.y - 12, 8, 6);
+
+  // End flag
+  ctx.fillStyle = '#0f0';
+  ctx.fillRect(level.endFlag.x, level.endFlag.y - 16, 3, 24);
+  ctx.fillRect(level.endFlag.x + 3, level.endFlag.y - 16, 10, 8);
+
+  // Player
+  if (player.invincible % 6 < 3 || player.invincible === 0) {
+    ctx.fillStyle = '#5bf';
+    ctx.fillRect(player.x, player.y, player.w, player.h);
+    // Eyes
+    ctx.fillStyle = '#fff';
+    const ex = player.facingRight ? player.x + 7 : player.x + 2;
+    ctx.fillRect(ex, player.y + 3, 3, 3);
+  }
+
+  // Particles
+  for (const p of particles) {
+    ctx.fillStyle = `rgba(255,200,0,${p.life/20})`;
+    ctx.fillRect(p.x + Math.random()*10, p.y + Math.random()*10, 3, 3);
+  }
+
+  ctx.restore();
+}
+
+function gameLoop() {
+  update();
+  render();
+  requestAnimationFrame(gameLoop);
+}
+
+// === QUIZ SYSTEM ===
+const quizBank = [
+  {terms: [{t:'Biology',d:'Study of living things'},{t:'Physics',d:'Study of matter and energy'},{t:'Chemistry',d:'Study of substances and reactions'},{t:'Geology',d:'Study of Earth and rocks'}]},
+  {terms: [{t:'Photosynthesis',d:'Plants convert sunlight to energy'},{t:'Respiration',d:'Cells break down glucose for energy'},{t:'Mitosis',d:'Cell division for growth'},{t:'Osmosis',d:'Water moves through a membrane'}]},
+  {terms: [{t:'Velocity',d:'Speed in a given direction'},{t:'Acceleration',d:'Rate of change of velocity'},{t:'Force',d:'Push or pull on an object'},{t:'Gravity',d:'Attraction between masses'}]},
+  {terms: [{t:'Ecosystem',d:'Community of interacting organisms'},{t:'Habitat',d:'Natural home of an organism'},{t:'Predator',d:'Animal that hunts others'},{t:'Herbivore',d:'Animal that eats plants'}]},
+  {terms: [{t:'Atom',d:'Smallest unit of an element'},{t:'Molecule',d:'Two or more atoms bonded'},{t:'Ion',d:'Atom with a charge'},{t:'Isotope',d:'Atom with different neutrons'}]},
+  {terms: [{t:'DNA',d:'Carries genetic information'},{t:'RNA',d:'Helps make proteins'},{t:'Gene',d:'Unit of heredity'},{t:'Chromosome',d:'Package of DNA'}]},
+];
+
+let currentQuiz = null;
+let draggedEl = null;
+
+function showQuiz() {
+  gameState = 'quiz';
+  const q = quizBank[Math.floor(Math.random() * quizBank.length)];
+  currentQuiz = q;
+  const content = document.getElementById('quiz-content');
+  content.innerHTML = '';
+  document.getElementById('quiz-feedback').style.display = 'none';
+
+  // Definitions (drop zones)
+  const shuffledDefs = [...q.terms].sort(() => Math.random() - 0.5);
+  const shuffledTerms = [...q.terms].sort(() => Math.random() - 0.5);
+
+  const zonesDiv = document.createElement('div');
+  zonesDiv.className = 'space-y-2 mb-4';
+  shuffledDefs.forEach((item, i) => {
+    const row = document.createElement('div');
+    row.className = 'flex items-center gap-2';
+    const zone = document.createElement('div');
+    zone.className = 'quiz-zone flex-1';
+    zone.dataset.answer = item.t;
+    zone.innerHTML = `<span class="text-gray-300 text-xs">${item.d}</span>`;
+    zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('over'); });
+    zone.addEventListener('dragleave', () => zone.classList.remove('over'));
+    zone.addEventListener('drop', e => {
+      e.preventDefault();
+      zone.classList.remove('over');
+      const termText = e.dataTransfer.getData('text/plain');
+      const existing = zone.querySelector('.quiz-term');
+      if (existing) {
+        existing.classList.remove('placed');
+        termsDiv.appendChild(existing);
+      }
+      const termEl = document.querySelector(`.quiz-term[data-term="${termText}"]`);
+      if (termEl) { zone.appendChild(termEl); termEl.classList.add('placed'); }
+    });
+    // Touch drop
+    zone.addEventListener('touchmove', e => e.preventDefault());
+    row.appendChild(zone);
+    zonesDiv.appendChild(row);
+  });
+  content.appendChild(zonesDiv);
+
+  // Terms (draggable)
+  const termsDiv = document.createElement('div');
+  termsDiv.id = 'terms-pool';
+  termsDiv.className = 'flex flex-wrap gap-2 justify-center p-3 rounded';
+  termsDiv.style.background = 'rgba(255,255,255,0.05)';
+  shuffledTerms.forEach(item => {
+    const term = document.createElement('div');
+    term.className = 'quiz-term';
+    term.textContent = item.t;
+    term.dataset.term = item.t;
+    term.draggable = true;
+    term.addEventListener('dragstart', e => {
+      e.dataTransfer.setData('text/plain', item.t);
+      draggedEl = term;
+    });
+    // Touch drag
+    let touchClone = null;
+    term.addEventListener('touchstart', e => {
+      draggedEl = term;
+      touchClone = term.cloneNode(true);
+      touchClone.style.position = 'fixed';
+      touchClone.style.pointerEvents = 'none';
+      touchClone.style.opacity = '0.7';
+      touchClone.style.zIndex = '9999';
+      document.body.appendChild(touchClone);
+    });
+    term.addEventListener('touchmove', e => {
+      e.preventDefault();
+      const t = e.touches[0];
+      if (touchClone) {
+        touchClone.style.left = t.clientX - 30 + 'px';
+        touchClone.style.top = t.clientY - 15 + 'px';
+      }
+    });
+    term.addEventListener('touchend', e => {
+      if (touchClone) { touchClone.remove(); touchClone = null; }
+      const t = e.changedTouches[0];
+      const el = document.elementFromPoint(t.clientX, t.clientY);
+      const zone = el?.closest('.quiz-zone');
+      if (zone && draggedEl) {
+        const existing = zone.querySelector('.quiz-term');
+        if (existing) { existing.classList.remove('placed'); document.getElementById('terms-pool').appendChild(existing); }
+        zone.appendChild(draggedEl);
+        draggedEl.classList.add('placed');
+      }
+      draggedEl = null;
+    });
+    termsDiv.appendChild(term);
+  });
+  content.appendChild(termsDiv);
+
+  document.getElementById('quiz-overlay').classList.add('active');
+}
+
+document.getElementById('quiz-submit').addEventListener('click', () => {
+  const zones = document.querySelectorAll('.quiz-zone');
+  let allCorrect = true;
+  zones.forEach(zone => {
+    const placed = zone.querySelector('.quiz-term');
+    if (!placed || placed.dataset.term !== zone.dataset.answer) allCorrect = false;
+  });
+  if (allCorrect) {
+    document.getElementById('quiz-overlay').classList.remove('active');
+    giveReward();
+    gameState = 'playing';
+  } else {
+    document.getElementById('quiz-feedback').style.display = 'block';
+  }
+});
+
+// === REWARDS ===
+const rewardPool = [
+  {name: 'Bonus Key 🔑', desc: 'Unlocks a secret chest!', apply: () => { coins += 20; }},
+  {name: '+10 Coins', desc: 'Bonus coins!', apply: () => { coins += 10; }},
+  {name: 'Jump +10%', desc: 'Jump higher!', apply: () => { jumpBonus += 10; persistJumpBonus += 10; }},
+  {name: 'Triple Jump', desc: 'Until next question!', apply: () => { player.maxJumps = 3; tripleJumpActive = true; }},
+  {name: 'Coin Magnet', desc: '3 seconds!', apply: () => { coinMagnet = true; magnetTimer = 180; }},
+  {name: '2x Coins', desc: 'Until next question!', apply: () => { coinMultiplier = 2; }},
+  {name: 'Heal +1', desc: 'Recover health!', apply: () => { health = Math.min(health + 1, maxHealth); }},
+  {name: 'No Enemies', desc: '10 seconds!', apply: () => { noEnemyTimer = 600; level.enemyList.forEach(e => e.alive = false); }},
+  {name: 'Wall Jump', desc: 'Permanently unlocked!', apply: () => { hasWallJump = true; persistWallJump = true; }},
+  {name: 'Bonus HP', desc: '+1 Max Health!', apply: () => { persistMaxHealth++; maxHealth++; health++; }},
+];
+
+function giveReward() {
+  const reward = rewardPool[Math.floor(Math.random() * rewardPool.length)];
+  reward.apply();
+  // Reset per-question buffs for next time
+  coinMultiplier = 1;
+  tripleJumpActive = false;
+  player.maxJumps = (persistTripleJump || tripleJumpActive) ? 3 : 2;
+  updateHUD();
+}
+
+function levelComplete() {
+  persistCoins += coins;
+  persistTotalCoins += coins;
+  persistLevel = currentLevel + 1;
+  saveProgress();
+  showShop();
+}
+
+// === SHOP ===
+function showShop() {
+  gameState = 'shop';
+  document.getElementById('shop-overlay').classList.add('active');
+  document.getElementById('shop-coins').textContent = '🪙 ' + persistCoins;
+
+  const items = [
+    {name: 'Wall Jump', cost: 30, owned: persistWallJump, buy: () => { persistWallJump = true; hasWallJump = true; }},
+    {name: 'Triple Jump', cost: 50, owned: persistTripleJump, buy: () => { persistTripleJump = true; }},
+    {name: '+1 Max Health', cost: 40, owned: false, buy: () => { persistMaxHealth++; }},
+    {name: '+10% Jump', cost: 20, owned: false, buy: () => { persistJumpBonus += 10; }},
+  ];
+
+  const container = document.getElementById('shop-items');
+  container.innerHTML = '';
+  items.forEach(item => {
+    const div = document.createElement('div');
+    div.className = 'flex justify-between items-center p-2 rounded';
+    div.style.background = '#2a2a4a';
+    div.style.color = '#fff';
+    const canBuy = !item.owned && persistCoins >= item.cost;
+    div.innerHTML = `<span class="text-sm">${item.name}</span>
+      <button class="px-3 py-1 rounded text-xs font-bold" style="background:${item.owned ? '#555' : canBuy ? '#4a4' : '#633'};color:#fff"
+        ${!canBuy ? 'disabled' : ''}>${item.owned ? 'Owned' : '🪙' + item.cost}</button>`;
+    if (canBuy) {
+      div.querySelector('button').addEventListener('click', () => {
+        persistCoins -= item.cost;
+        item.buy();
+        saveProgress();
+        showShop();
+      });
+    }
+    container.appendChild(div);
+  });
+}
+
+document.getElementById('shop-continue').addEventListener('click', () => {
+  document.getElementById('shop-overlay').classList.remove('active');
+  initGame(persistLevel);
+  gameState = 'playing';
+});
+
+// === INPUT ===
+document.addEventListener('keydown', e => { keys[e.code] = true; });
+document.addEventListener('keyup', e => { keys[e.code] = false; });
+
+// Touch controls
+function bindTouch(id, key) {
+  const btn = document.getElementById(id);
+  btn.addEventListener('pointerdown', e => { e.preventDefault(); touchKeys[key] = true; });
+  btn.addEventListener('pointerup', e => { e.preventDefault(); touchKeys[key] = false; });
+  btn.addEventListener('pointerleave', e => { touchKeys[key] = false; });
+}
+bindTouch('btn-up', 'up');
+bindTouch('btn-left', 'left');
+bindTouch('btn-right', 'right');
+bindTouch('btn-down', 'down');
+
+// Start
+document.getElementById('start-btn').addEventListener('click', () => {
+  document.getElementById('start-screen').style.display = 'none';
+  initGame(persistLevel);
+  gameState = 'playing';
+});
+
+requestAnimationFrame(gameLoop);
+</script>
+ </body>
+</html>
